@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+import re
 import unicodedata
 from datetime import datetime
 from typing import Optional
@@ -7,13 +9,17 @@ from typing import Optional
 def parse_amount(s: Optional[str]) -> Optional[float]:
     if s is None:
         return None
-    raw = str(s).strip().replace("$", "").replace(",", "")
+    raw = str(s).strip().replace("$", "")
     if raw.startswith("(") and raw.endswith(")"):
         raw = "-" + raw[1:-1]
-    try:
-        return float(raw)
-    except Exception:
+    # A comma is only allowed as a thousands separator, as in 1,234.56
+    if "," in raw and not re.fullmatch(r"[-+]?\d{1,3}(,\d{3})+(\.\d*)?", raw):
         return None
+    try:
+        value = float(raw.replace(",", ""))
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
 
 # A simple month key helper: 'YYYY-MM'
 def month_key(dt: datetime | str) -> str:

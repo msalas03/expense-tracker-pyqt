@@ -158,7 +158,6 @@ class MainWindow(QMainWindow):
         self._load_warnings_shown = set()
          # Load settings & language first
         self.settings = load_settings()
-        save_settings(self.settings)
         self.lang = self.settings.lang if self.settings.lang in TRANSLATIONS else "en"
         self._i18n = []  # list of tuples: (widget, setter_name, translation_key)
 
@@ -214,7 +213,10 @@ class MainWindow(QMainWindow):
             QApplication.setStyle("Fusion")
 
         # Seed
-        self._update_status()
+        if self.settings.expense_file:
+            self._reload()
+        else:
+            self._update_status()
 
     # ---- GUI Translations ---- 
     def tr_gui(self, key: str) -> str:
@@ -321,10 +323,11 @@ class MainWindow(QMainWindow):
         Returns selected key from combobox userData; if user typed text, resolves via taxonomy.
         kind: 'cat' or 'sub'
         """
-        data = cb.currentData()
-        if isinstance(data, str) and data:
-            return data
         txt = (cb.currentText() or "").strip()
+        data = cb.currentData()
+        selected_text = cb.itemText(cb.currentIndex()).strip()
+        if isinstance(data, str) and data and txt == selected_text:
+            return data
         if kind == "cat":
             return self.resolve_cat_key(txt)
         return self.resolve_sub_key(txt)
@@ -423,8 +426,10 @@ class MainWindow(QMainWindow):
             if self.tabs.widget(idx) is self.tab_budget:
                 set_budget_filters_to_current(self)
                 apply_budget_filters(self)
+            elif self.tabs.widget(idx) is self.tab_reports:
+                refresh_reports(self)
         except Exception as e:
-            _log_err("Budget tab refresh failed", e)
+            _log_err("Tab refresh failed", e)
 
     # ---- Menus ----
     def _build_menus(self):
@@ -507,7 +512,7 @@ class MainWindow(QMainWindow):
                 self.tr_gui("msg_location_not_writable"),
             )
             return
-        ensure_csv_with_headers(path, self.lang)
+        write_rows(path, self.lang, [])
         self._open_path(path)
 
     def _on_open(self):
@@ -528,7 +533,17 @@ class MainWindow(QMainWindow):
 
     def _reload(self):
         path = self.settings.expense_file
-        self.model.rows = read_rows(path)
+        try:
+            self.model.rows = read_rows(path)
+        except Exception as e:
+            self.model.rows = []
+            self.settings.expense_file = ""
+            path = ""
+            QMessageBox.critical(
+                self,
+                self.tr_gui("dlg_error_title"),
+                self.tr_gui("msg_csv_read_failed").format(error=e),
+            )
         self.model.layoutChanged.emit()
         if hasattr(self, "proxy"):
             apply_filters(self)
@@ -855,7 +870,11 @@ class MainWindow(QMainWindow):
             if hasattr(self, "model_by_cat"):
                 refresh_reports(self)
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to save changes: {e}")
+            QMessageBox.critical(
+                self,
+                self.tr_gui("dlg_error_title"),
+                self.tr_gui("msg_save_failed").format(error=e),
+            )
 
     def _selected_source_rows(self) -> List[int]:
         """Return selected row indexes in the *source* model order (unique, sorted desc)."""
@@ -884,7 +903,8 @@ class MainWindow(QMainWindow):
             amt, desc, date_str, name = dlg.values()
             # Extra guard (setData also validates)
             try:
-                float(str(amt).replace("$", "").replace(",", ""))
+                if parse_amount(amt) is None:
+                    raise ValueError("invalid amount")
                 datetime.strptime(date_str, "%Y-%m-%d")
             except Exception:
                 QMessageBox.critical(
@@ -894,13 +914,18 @@ class MainWindow(QMainWindow):
                 )
                 return
 
-            # Apply via model APIs (triggers dataChanged)
-            self.model.setData(self.model.index(r, 0), amt)
-            self.model.setData(self.model.index(r, 3), desc)
-            self.model.setData(self.model.index(r, 4), date_str)
-            self.model.setData(self.model.index(r, 5), name)
+            # Change all four cells quietly, then announce it once
+            self.model.blockSignals(True)
+            try:
+                self.model.setData(self.model.index(r, 0), amt)
+                self.model.setData(self.model.index(r, 3), desc)
+                self.model.setData(self.model.index(r, 4), date_str)
+                self.model.setData(self.model.index(r, 5), name)
+            finally:
+                self.model.blockSignals(False)
 
-            self._save_model()
+            # This signal already triggers _save_model
+            self.model.dataChanged.emit(self.model.index(r, 0), self.model.index(r, 5))
 
     def _delete_selected(self):
         rows = self._selected_source_rows()
@@ -918,13 +943,24 @@ class MainWindow(QMainWindow):
             ) != QMessageBox.StandardButton.Yes:
                 return
 
-        self.model.layoutAboutToBeChanged.emit()
-        for r in rows:
-            if 0 <= r < len(self.model.rows):
-                del self.model.rows[r]
-        self.model.layoutChanged.emit()
+        # Save first. If that fails, the screen still matches the file.
+        remaining = [row for i, row in enumerate(self.model.rows) if i not in rows]
+        if self.settings.expense_file:
+            try:
+                write_rows(self.settings.expense_file, self.lang, remaining)
+            except Exception as e:
+                QMessageBox.critical(
+                    self,
+                    self.tr_gui("dlg_error_title"),
+                    self.tr_gui("msg_save_failed").format(error=e),
+                )
+                return
 
-        self._save_model()
+        for r in rows:
+            self.model.remove_expense(r)
+
+        self._update_status()
+        refresh_reports(self)
 
     def _table_context_menu(self, pos):
         menu = QMenu(self)
@@ -1062,6 +1098,11 @@ class MainWindow(QMainWindow):
                     self.table.horizontalHeader().reset()  # attempt to refresh header visuals
                 except Exception:
                     pass
+
+        # Help
+        # Income month box: hint text and tooltip
+        self.i_month.setPlaceholderText(self.tr_gui("budget_income_month_placeholder"))
+        self.i_month.setToolTip(self.tr_gui("budget_income_month_tooltip"))
 
         # Help
         if hasattr(self, "help_view"):

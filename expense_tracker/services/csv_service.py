@@ -6,6 +6,7 @@ import tempfile
 from typing import List
 
 from expense_tracker.i18n.translations import TRANSLATIONS
+from expense_tracker.services.log_service import _log_err
 
 def ensure_csv_with_headers(path: str, lang: str) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -14,12 +15,21 @@ def ensure_csv_with_headers(path: str, lang: str) -> None:
             w = csv.writer(f)
             w.writerow(TRANSLATIONS[lang]["csv_headers"])
 
+def _detect_encoding(path: str) -> str:
+    """Use UTF-8 if the whole file is valid UTF-8, otherwise an older Windows format."""
+    try:
+        with open(path, "r", encoding="utf-8-sig") as f:
+            f.read()
+        return "utf-8-sig"
+    except UnicodeDecodeError:
+        return "cp1252"
+
 def read_rows(path: str) -> List[List[str]]:
     rows: List[List[str]] = []
     if not path or not os.path.exists(path):
         return rows
     try:
-        with open(path, "r", newline="", encoding="utf-8", errors="replace") as f:
+        with open(path, "r", newline="", encoding=_detect_encoding(path), errors="replace") as f:
             r = csv.reader((line.replace("\x00", "") for line in f))
             headers_by_lang = [
                 [h.strip().lower() for h in TRANSLATIONS[l]["csv_headers"][:6]]
@@ -37,10 +47,13 @@ def read_rows(path: str) -> List[List[str]]:
                 if is_header:
                     continue
                 fixed = [(row[i] if i < len(row) else "") for i in range(6)]
+                fixed[3] = _unsanitize_csv_cell(fixed[3])  # description
+                fixed[5] = _unsanitize_csv_cell(fixed[5])  # name
                 rows.append(fixed)
                 saw_any_data = True
     except Exception as e:
         _log_err(f"Failed to read CSV: {path}", e)
+        raise
     return rows
 
 def csv_is_header_only(path: str) -> bool:
@@ -49,7 +62,7 @@ def csv_is_header_only(path: str) -> bool:
         return False
 
     try:
-        with open(path, "r", newline="", encoding="utf-8", errors="replace") as f:
+        with open(path, "r", newline="", encoding=_detect_encoding(path), errors="replace") as f:
             r = csv.reader((line.replace("\x00", "") for line in f))
             # Build normalized headers for all supported languages
             headers_by_lang = [
@@ -89,6 +102,12 @@ def _sanitize_csv_cell(s) -> str:
     s = "" if s is None else str(s)
     if s and s[0] in ("=", "+", "-", "@"):
         return "'" + s
+    return s
+
+def _unsanitize_csv_cell(s: str) -> str:
+    """Undo _sanitize_csv_cell: remove the apostrophe it added."""
+    if len(s) > 1 and s[0] == "'" and s[1] in ("=", "+", "-", "@"):
+        return s[1:]
     return s
 
 def _row6(row: list[str]) -> list[str]:

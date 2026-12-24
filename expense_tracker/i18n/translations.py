@@ -213,7 +213,7 @@ TRANSLATIONS = {
             "msg_confirm_delete_body": "Delete {count} selected row(s)? This cannot be undone.",
             "msg_totals_none": "No expenses match the current filters.",
             "msg_close_confirm_body": "Are you sure you want to close Expense Tracker?",
-            "msg_month_adjusted": "Interpreted '{raw}' as '{normalized}'. Use YYYY-MM or a month like '2'/'Feb'.",
+            "msg_month_adjusted": "'{raw}' is not a valid month. Use YYYY-MM, for example 2026-01.",
             "budget_budget_year": "Year",
             "budget_income_items_label": "Income Items",
             "budget_income_edit_selected": "Edit Selected",
@@ -266,6 +266,8 @@ TRANSLATIONS = {
             # File / CSV / save errors
             "msg_csv_not_writable": "CSV is not writable.",
             "msg_save_failed": "Failed to save: {error}",
+            "msg_csv_read_failed": "Could not read the CSV file: {error}",
+            "tooltip_archived": "Archived: existing expenses only",
 
             # Income / Budget validation
             "msg_income_biweekly_nan": "Bi-weekly must be a number.",
@@ -294,7 +296,7 @@ TRANSLATIONS = {
             <html>
             <head>
                 <style>
-                    body { font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+                    body { font-family: Helvetica, Arial, sans-serif; }
                     h1, h2, h3 { margin: 0.6em 0 0.3em; }
                     h1 { font-size: 18px; }
                     h2 { font-size: 16px; }
@@ -671,7 +673,7 @@ TRANSLATIONS = {
             "msg_confirm_delete_body": "¿Eliminar {count} fila(s) seleccionada(s)? Esto no se puede deshacer.",
             "msg_totals_none": "No hay gastos que coincidan con los filtros actuales.",
             "msg_close_confirm_body": "¿Seguro que quieres cerrar Expense Tracker?",
-            "msg_month_adjusted": "Se interpretó '{raw}' como '{normalized}'. Usa AAAA-MM o un mes como '2'/'Feb'.",
+            "msg_month_adjusted": "'{raw}' no es un mes válido. Usa AAAA-MM, por ejemplo 2026-01.",
             "budget_budget_year": "Año",
             "budget_income_items_label": "Ingresos guardados",
             "budget_income_edit_selected": "Editar seleccionado",
@@ -724,6 +726,8 @@ TRANSLATIONS = {
             # File / CSV / save errors
             "msg_csv_not_writable": "No se puede escribir en el CSV.",
             "msg_save_failed": "Error al guardar: {error}",
+            "msg_csv_read_failed": "No se pudo leer el archivo CSV: {error}",
+            "tooltip_archived": "Archivada: solo gastos existentes",
 
             # Income / Budget validation
             "msg_income_biweekly_nan": "El monto quincenal debe ser un número.",
@@ -752,7 +756,7 @@ TRANSLATIONS = {
             <html>
             <head>
                 <style>
-                    body { font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+                    body { font-family: Helvetica, Arial, sans-serif; }
                     h1, h2, h3 { margin: 0.6em 0 0.3em; }
                     h1 { font-size: 18px; }
                     h2 { font-size: 16px; }

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import datetime
-from typing import List, Tuple
+from typing import TYPE_CHECKING, List, Tuple
 import uuid
 
 from PyQt6.QtCore import Qt, QRegularExpression
@@ -22,6 +22,9 @@ from PyQt6.QtWidgets import (
 )
 
 from expense_tracker.models.settings import save_settings
+
+if TYPE_CHECKING:
+    from expense_tracker_gui import MainWindow
 
 class EditRowDialog(QDialog):
     """Quick editor for a row's editable fields: Amount, Description, Date, Name."""
@@ -198,7 +201,7 @@ class ManageTaxonomyDialog(QDialog):
             item.setData(Qt.ItemDataRole.UserRole, k)
             if not active:
                 item.setForeground(Qt.GlobalColor.gray)
-                item.setToolTip("Archived — existing expenses only")
+                item.setToolTip(self.mw.tr_gui("tooltip_archived"))
             self.lst_cat.addItem(item)
 
         # keep selection if possible
@@ -227,7 +230,7 @@ class ManageTaxonomyDialog(QDialog):
             item.setData(Qt.ItemDataRole.UserRole, sk)
             if not active:
                 item.setForeground(Qt.GlobalColor.gray)
-                item.setToolTip("Archived — existing expenses only")
+                item.setToolTip(self.mw.tr_gui("tooltip_archived"))
             self.lst_sub.addItem(item)
 
         if self.lst_sub.count() > 0 and self.lst_sub.currentRow() < 0:

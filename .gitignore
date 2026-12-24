@@ -41,3 +41,6 @@ data/
 
 # Local environment
 .env
+
+# Expenses
+backup/

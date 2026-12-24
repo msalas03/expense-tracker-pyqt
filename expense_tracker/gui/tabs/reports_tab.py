@@ -351,9 +351,10 @@ def refresh_reports(win) -> None:
 
         # --- Pie: category mix (legend instead of labels)
         win.ax_pie.clear()
-        if by_cat:
-            labels_p = [l for (l, _v) in by_cat]
-            values_p = [v for (_l, v) in by_cat]
+        positive = [(label, value) for label, value in by_cat if value > 0]
+        if positive:
+            labels_p = [l for (l, _v) in positive]
+            values_p = [v for (_l, v) in positive]
             total = sum(values_p) if values_p else 0.0
 
             wedges, _ = win.ax_pie.pie(values_p, labels=None, startangle=90)

@@ -537,9 +537,8 @@ def add_income_item(win):
             )
             return
 
-        try:
-            biw = float(win.i_biweekly.text() or "0")
-        except Exception:
+        biw = parse_amount(win.i_biweekly.text() or "0")
+        if biw is None:
             QMessageBox.critical(
                 win,
                 win.tr_gui("dlg_error_title"),
@@ -547,9 +546,8 @@ def add_income_item(win):
             )
             return
         dists = int(win.i_distribs.currentText() or "2")
-        try:
-            other = float(win.i_other.text() or "0")
-        except Exception:
+        other = parse_amount(win.i_other.text() or "0")
+        if other is None:
             QMessageBox.critical(
                 win,
                 win.tr_gui("dlg_error_title"),
@@ -577,7 +575,10 @@ def add_budget_item(win):
             QMessageBox.critical(win, win.tr_gui("dlg_error_title"), win.tr_gui("msg_choose_category"))
             return
 
-        cat_key = win._combo_key(win.bt_cat, "cat") or cat_label
+        cat_key = win._combo_key(win.bt_cat, "cat")
+        if not cat_key:
+            QMessageBox.critical(win, win.tr_gui("dlg_error_title"), win.tr_gui("msg_choose_category"))
+            return
 
         # Year
         year_raw = (win.bt_year.text() or "").strip()
@@ -591,9 +592,8 @@ def add_budget_item(win):
         year_str = year_raw
 
         # Amount
-        try:
-            amt = float(win.bt_amount.text() or "0")
-        except Exception:
+        amt = parse_amount(win.bt_amount.text())
+        if amt is None:
             QMessageBox.critical(win, win.tr_gui("dlg_error_title"), win.tr_gui("msg_amount_must_be_number"))
             return
 
@@ -679,6 +679,10 @@ def ensure_annual_budget_exists_for_year(win, year: int) -> bool:
                 save_settings(win.settings)
             return True
 
+        # Already answered No since the app started: don't ask again.
+        if getattr(win, "_budget_prompt_declined", False):
+            return False
+
         # 2) If budgets are EMPTY, prompt user to create the first year.
         resp = QMessageBox.question(
             win,
@@ -688,6 +692,7 @@ def ensure_annual_budget_exists_for_year(win, year: int) -> bool:
             QMessageBox.StandardButton.Yes,
         )
         if resp != QMessageBox.StandardButton.Yes:
+            win._budget_prompt_declined = True
             return False
 
         annual[y] = {}
@@ -710,24 +715,17 @@ def refresh_budget_tab(win) -> None:
 
         target_ym = f"{budget_year}-{mnum:02d}"
 
-        ok = ensure_annual_budget_exists_for_year(win, budget_year)
-        if not ok:
-            # User declined creating an annual budget. Render charts/tables in "no budget" state.
-            win.model_bva.setRows([])
-            win.model_bud.setRows([(win.tr_gui("label_no_budget"), 0.0), (win.tr_gui("label_total"), 0.0)])
-            win.ax_bbar.clear()
-            win.ax_bbar.text(0.5, 0.5, win.tr_gui("chart_no_budget"), ha="center", va="center",
-                            transform=win.ax_bbar.transAxes)
-            win.canvas_bbar.draw_idle()
-            win.ax_bpie.clear()
-            win.ax_bpie.text(0.5, 0.5, win.tr_gui("chart_no_budget"), ha="center", va="center",
-                            transform=win.ax_bpie.transAxes)
-            win.canvas_bpie.draw_idle()
-            return
+        ensure_annual_budget_exists_for_year(win, budget_year)
 
         # ---- Income table rows ----
         actuals = compute_actuals_by_category(win, budget_year, mnum)
         total_expenses = sum(actuals.values())
+
+        total_income = 0.0
+        for it in (win.settings.income_items or []):
+            if (it.get("month", "") or "").strip() == target_ym:
+                pay = float(it.get("biweekly_amount", 0.0)) * int(it.get("distributions", 0))
+                total_income += pay + float(it.get("other_income", 0.0))
 
         income_rows: List[Tuple[str, str, float, int, float, float, float, float]] = []
 
@@ -741,7 +739,7 @@ def refresh_budget_tab(win) -> None:
             other = float(it.get("other_income", 0.0))
 
             month_total = biw * d + other
-            variance = month_total - total_expenses
+            variance = total_income - total_expenses
 
             income_rows.append((
                 ik,
@@ -809,7 +807,8 @@ def refresh_budget_tab(win) -> None:
 
             # Legend ABOVE, outside the plot area (single call)
             win.ax_bbar.legend(
-                [b1, b2], ["Budget", "Actual"],
+                [b1, b2], [win.tr_gui("budget_bva_header_budget"), 
+                           win.tr_gui("budget_bva_header_actual")],
                 loc="lower center",
                 bbox_to_anchor=(0.5, 1.02),   # push outside, just above axes
                 ncol=2,

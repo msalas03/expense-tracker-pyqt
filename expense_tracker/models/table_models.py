@@ -103,9 +103,8 @@ class ExpenseTableModel(QAbstractTableModel):
 
         # Validate Amount
         if c == 0:
-            try:
-                amt = float(str(text).replace("$", "").replace(",", "").strip())
-            except Exception:
+            amt = parse_amount(text)
+            if amt is None:
                 return False
             self.rows[r][0] = f"{amt}"
         # Validate Date (YYYY-MM-DD)
@@ -120,6 +119,11 @@ class ExpenseTableModel(QAbstractTableModel):
 
         self.dataChanged.emit(index, index, [Qt.ItemDataRole.EditRole, Qt.ItemDataRole.DisplayRole])
         return True
+
+    def remove_expense(self, row: int) -> None:
+        self.beginRemoveRows(QModelIndex(), row, row)
+        del self.rows[row]
+        self.endRemoveRows()
 
     def sort(self, column: int, order: Qt.SortOrder = Qt.SortOrder.AscendingOrder):  # type: ignore[override]
         reverse = order == Qt.SortOrder.DescendingOrder

@@ -7,6 +7,7 @@ import sys
 from dataclasses import asdict, dataclass, field
 
 from expense_tracker.services.csv_service import _atomic_write_text, _maybe_backup
+from expense_tracker.services.log_service import _log_err
 
 try:
     from platformdirs import user_config_dir
@@ -42,13 +43,6 @@ class AppSettings:
     income_items: list[dict] = field(default_factory=list)
     # user-editable category taxonomy (seeded from TRANSLATIONS)
     taxonomy: dict = field(default_factory=dict)
-    
-def _log_err(context: str, err: Exception) -> None:
-    """Best-effort stderr logging; never raises."""
-    try:
-        print(f"[ExpenseTrackerGUI] {context}: {err}", file=sys.stderr)
-    except OSError:
-        pass
 
 def load_settings() -> AppSettings:
     if not os.path.exists(SETTINGS_FILE):
@@ -78,6 +72,10 @@ def load_settings() -> AppSettings:
         )
     except Exception as e:
         _log_err("Failed to load settings.json; falling back to defaults", e)
+        try:
+            os.replace(SETTINGS_FILE, SETTINGS_FILE + ".broken")
+        except OSError as rename_error:
+            _log_err("Could not rename the damaged settings file", rename_error)
         return AppSettings()
 
 def save_settings(s: AppSettings) -> None:

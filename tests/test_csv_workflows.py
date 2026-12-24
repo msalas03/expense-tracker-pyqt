@@ -157,8 +157,11 @@ def test_write_rows_sanitizes_formula_like_text(tmp_path):
     write_rows(str(path), "en", rows)
     loaded = read_rows(str(path))
 
-    assert loaded[0][3] == "'=BAD()"
-    assert loaded[0][5] == "'@name"
+    # The file has the safe version, but the app shows the original text
+    saved_text = path.read_text(encoding="utf-8")
+    assert "'=BAD()" in saved_text
+    assert "'@name" in saved_text
+    assert loaded == rows
 
 def test_new_csv_action_creates_and_opens_file(qtbot, tmp_path, monkeypatch):
     csv_path = tmp_path / "new_expenses.csv"
