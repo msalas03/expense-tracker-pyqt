@@ -8,7 +8,7 @@ Expense Tracker PyQt is a desktop personal finance application focused on mainta
 
 ## Project Statistics
 
-- 106 automated tests (pytest + pytest-qt)
+- 107 automated tests (pytest + pytest-qt)
 - PyQt6 desktop GUI
 - English / Spanish localization
 - Expense tracking and budgeting
@@ -36,7 +36,7 @@ This separation keeps business logic independent from the user interface and imp
 
 ## Technologies
 
-- Python 3.13
+- Python 3.9 or newer
 - PyQt6
 - Matplotlib
 - pytest
@@ -225,38 +225,40 @@ The project currently includes:
 ## Project Structure
 
 ```text
-expense_tracker/
+expense-tracker-pyqt/
 │
-├── gui/
-│   ├── dialogs.py
-│   └── tabs/
-│       ├── browse_tab.py
-│       ├── reports_tab.py
-│       ├── budget_tab.py
-│       └── help_tab.py
-│
-├── i18n/
-│   └── translations.py
-│
-├── models/
-│   ├── settings.py
-│   └── table_models.py
-│
-├── services/
-│   ├── csv_service.py
-│   └── parse_service.py
+├── expense_tracker/
+│   ├── gui/
+│   │   ├── dialogs.py
+│   │   └── tabs/
+│   │       ├── browse_tab.py
+│   │       ├── reports_tab.py
+│   │       ├── budget_tab.py
+│   │       └── help_tab.py
+│   ├── i18n/
+│   │   └── translations.py
+│   ├── models/
+│   │   ├── settings.py
+│   │   └── table_models.py
+│   └── services/
+│       ├── csv_service.py
+│       ├── log_service.py
+│       └── parse_service.py
 │
 ├── tests/
-|   ├── test_browse_workflows.py
-|   ├── test_budget_workflows.py
-|   ├── test_csv_workflows.py
-|   ├── test_gui_core.py
-|   ├── test_reports_workflows.py
-|   └── conftest.py
+│   ├── conftest.py
+│   ├── test_browse_workflows.py
+│   ├── test_budget_workflows.py
+│   ├── test_csv_workflows.py
+│   ├── test_gui_core.py
+│   ├── test_reports_workflows.py
+│   └── test_restart.py
 │
 ├── expense_tracker_gui.py
 ├── requirements.txt
-└── pytest.ini
+├── pytest.ini
+├── LICENSE
+└── README.md
 ```
 
 ---
